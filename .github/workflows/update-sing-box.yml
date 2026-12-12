@@ -1,0 +1,55 @@
+name: Update sing-box Windows amd64
+
+on:
+  schedule:
+    # Check once daily at Pacific midnight, following daylight saving time.
+    - cron: '0 0 * * *'
+      timezone: 'America/Los_Angeles'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-sing-box
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Download and verify the latest stable release
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/update_sing_box.py --refresh
+
+      - name: Commit verified kernel version and checksum
+        env:
+          RELEASE_TAG: ${{ steps.update.outputs.tag }}
+          TARGET_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          git add -- scripts/kernel.lock.json
+          if git diff --cached --quiet; then
+            echo "The bundled sing-box version and checksum are already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: update sing-box to ${RELEASE_TAG} (windows-amd64)"
+          # A concurrent branch update must fail safely; the next run can retry.
+          git push origin "HEAD:refs/heads/${TARGET_BRANCH}"

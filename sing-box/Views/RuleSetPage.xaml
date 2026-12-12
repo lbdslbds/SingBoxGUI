@@ -1,0 +1,278 @@
+<Page
+    x:Class="SingBoxConfigGUI.Views.RuleSetPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="Transparent">
+
+    <Grid RowSpacing="16" Padding="32,24,32,32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 页面顶部标题与说明 -->
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="规则集编辑器 (Rule-Set Workbench)" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="构建与编译 sing-box Rule-Set 规则集 (version: 5 规范)  |  支持可视化卡片批量录入与本地一键编译为 .srs 二进制格式"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+
+        <!-- 视图切换分段导航栏 -->
+        <Border Grid.Row="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="4"
+                HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <ToggleButton x:Name="BtnTabWorkbench" IsChecked="True" Click="TabButton_Click" Padding="16,8" CornerRadius="6" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE82D;" FontSize="14" />
+                        <TextBlock Text="可视化工作台" FontWeight="SemiBold" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="BtnTabCompiler" IsChecked="False" Click="TabButton_Click" Padding="16,8" CornerRadius="6" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xEC7A;" FontSize="14" />
+                        <TextBlock Text="源码与编译控制台" FontWeight="SemiBold" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="BtnTabRepository" IsChecked="False" Click="TabButton_Click" Padding="16,8" CornerRadius="6" BorderThickness="0">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                        <TextBlock Text="本地规则集仓库" FontWeight="SemiBold" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+        </Border>
+
+        <!-- 主内容区域 (3个视图按需显示) -->
+        <Grid Grid.Row="2">
+
+            <!-- ==================== 视图 1: 可视化规则工作台 ==================== -->
+            <ScrollViewer x:Name="ViewWorkbench" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="16" MaxWidth="1020" HorizontalAlignment="Left" Padding="0,0,16,32">
+
+                    <!-- 控制卡片: 名称与操作工具栏 -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="20,16">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="📝 规则集信息与操作" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" />
+                                    <Border Background="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                        <TextBlock Text="version: 5" FontSize="11" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock x:Name="LblRuleCount" Text="(0 条规则)" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                                    <Button Click="BtnAddRule_Click" Style="{StaticResource AccentButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                            <TextBlock Text="添加规则" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!-- 快捷插入模板菜单 -->
+                                    <Button>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE82D;" FontSize="12" />
+                                            <TextBlock Text="插入模板" />
+                                            <FontIcon Glyph="&#xE70D;" FontSize="10" />
+                                        </StackPanel>
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="🇨🇳 国内常用白名单域名" Click="TemplateChinaDomains_Click" />
+                                                <MenuFlyoutItem Text="🚫 常见广告拦截域名" Click="TemplateAds_Click" />
+                                                <MenuFlyoutItem Text="🔒 私有网络 / 局域网 IPv4 段" Click="TemplatePrivateIp_Click" />
+                                                <MenuFlyoutItem Text="🌐 常见 Web 服务端口 (80, 443, 8080)" Click="TemplateWebPorts_Click" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+
+                                    <Button Click="BtnImportJson_Click" ToolTipService.ToolTip="从外部 JSON 文件导入规则到当前工作台">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE8B7;" FontSize="12" />
+                                            <TextBlock Text="导入 JSON" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Click="BtnClearRules_Click" ToolTipService.ToolTip="清空工作台所有规则">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                            <TextBlock Text="清空" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="320" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="规则集名称:" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                <TextBox x:Name="TxtRuleSetName" Grid.Column="1" Text="custom-rules" PlaceholderText="输入规则集名称 (无需后缀)" />
+                                <TextBlock Grid.Column="2" Text="将生成 custom_configs/rule_sets/ 目录下的 .json 与 .srs 文件" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 规则卡片容器 -->
+                    <StackPanel x:Name="RulesCardsContainer" Spacing="10" />
+
+                    <!-- 底部一键生成与编译栏 -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="20,16">
+                        <StackPanel Spacing="10">
+                            <!-- 操作按钮组 -->
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Button Style="{StaticResource AccentButtonStyle}" Click="BtnSaveAndCompile_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xEC7A;" FontSize="14" />
+                                        <TextBlock Text="保存并一键编译为 .srs" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="BtnSaveJsonOnly_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                                        <TextBlock Text="仅保存为 JSON 源码" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="BtnPreviewWorkbenchJson_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE7B3;" FontSize="14" />
+                                        <TextBlock Text="预览 JSON" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Click="BtnOpenRuleSetDir_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE838;" FontSize="14" />
+                                        <TextBlock Text="打开规则集目录" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- 说明提示信息行 (独立分行，绝不与上方按钮重叠挤压) -->
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="同一规则内部条件为 AND 关系；可通过「添加嵌套逻辑规则」实现 OR 复杂组合"
+                                           VerticalAlignment="Center"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ==================== 视图 2: 源码与编译控制台 ==================== -->
+            <Grid x:Name="ViewCompiler" Visibility="Collapsed" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="3*" />
+                    <RowDefinition Height="2*" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶部编译控制栏 -->
+                <CommandBar Grid.Row="0"
+                            DefaultLabelPosition="Right"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                    <AppBarButton Icon="Sync" Label="从工作台生成源码" Click="CompilerSyncFromWorkbench_Click" />
+                    <AppBarButton Icon="Accept" Label="格式化 JSON" Click="CompilerFormatJson_Click" />
+                    <AppBarButton Icon="Play" Label="一键编译为 .srs" Click="CompilerCompile_Click" />
+                    <AppBarButton Icon="OpenFile" Label="反编译外部 .srs" Click="CompilerDecompile_Click" />
+                    <AppBarSeparator />
+                    <AppBarButton Icon="Copy" Label="复制 JSON" Click="CompilerCopyJson_Click" />
+                    <AppBarButton Icon="Save" Label="保存 JSON" Click="CompilerSaveJson_Click" />
+                </CommandBar>
+
+                <!-- JSON 源码编辑区 -->
+                <Border Grid.Row="1"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="8">
+                    <TextBox x:Name="TxtCompilerJson"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             FontFamily="Cascadia Code, Consolas, Courier New, monospace"
+                             FontSize="13"
+                             HorizontalAlignment="Stretch"
+                             VerticalAlignment="Stretch"
+                             BorderThickness="0"
+                             Background="Transparent"
+                             PlaceholderText="在此处直接编写或查看 sing-box 规则集 JSON 源码..." />
+                </Border>
+
+                <!-- 编译输出控制台终端 (自适应深浅主题的 Fluent 卡片) -->
+                <Border Grid.Row="2"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="16,12">
+                    <Grid RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE756;" FontSize="14" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <TextBlock Text="规则集编译器控制台 (sing-box rule-set compile)" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" FontSize="12" />
+                        </StackPanel>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="TxtCompilerOutput"
+                                       Text="就绪。点击「一键编译为 .srs」后，此处将呈现编译诊断输出与性能统计。"
+                                       FontFamily="Cascadia Code, Consolas, monospace"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ==================== 视图 3: 本地规则集仓库 ==================== -->
+            <Grid x:Name="ViewRepository" Visibility="Collapsed" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶部操作栏 -->
+                <CommandBar Grid.Row="0"
+                            DefaultLabelPosition="Right"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                    <AppBarButton Icon="Refresh" Label="刷新列表" Click="RepoRefresh_Click" />
+                    <AppBarButton Icon="Folder" Label="打开 rule_sets 目录" Click="BtnOpenRuleSetDir_Click" />
+                    <AppBarButton Icon="OpenFile" Label="导入规则集文件" Click="RepoImportFile_Click" />
+                </CommandBar>
+
+                <!-- 规则集文件列表 -->
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="RepoFilesContainer" Spacing="10" Padding="0,4,16,24" />
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

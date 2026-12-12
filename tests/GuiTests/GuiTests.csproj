@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Features>$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+    <Compile Include="../../sing-box/Services/*.cs" Exclude="../../sing-box/Services/TrayIconService.cs;../../sing-box/Services/KernelInstaller.cs" />
+    <Compile Include="../../sing-box/Helpers/ProcessHelper.cs;../../sing-box/Helpers/JsonFormatHelper.cs" />
+  </ItemGroup>
+</Project>

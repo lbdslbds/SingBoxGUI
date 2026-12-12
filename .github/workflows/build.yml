@@ -1,0 +1,192 @@
+name: Build and Package GUI Client (WinUI 3)
+# CI/CD Workflow for v4 WinUI 3 Client
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - test
+    paths:
+      - 'sing-box/**'
+      - 'global.json'
+      - '.config/dotnet-tools.json'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+      - test
+    paths:
+      - 'sing-box/**'
+      - 'global.json'
+      - '.config/dotnet-tools.json'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Create a GitHub Release for this build'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & Package SingBoxGUI (x64)
+    runs-on: windows-latest
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.version.outputs.number }}
+    env:
+      DOTNET_ROLL_FORWARD: Major
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Python for packaging
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Test packaging and kernel verification
+        run: python -m unittest discover -s tests -v
+
+      - name: Download and verify the pinned Windows x64 kernel
+        run: python scripts/update_sing_box.py
+
+      - name: Compile the console helper
+        shell: cmd
+        run: call scripts\build_helper.cmd
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+          dotnet-quality: 'ga'
+
+      - name: Show Selected Stable .NET SDK
+        run: dotnet --info
+
+      - name: Test GUI services with the .NET 11 compiler
+        shell: pwsh
+        run: |
+          dotnet run --project tests/GuiTests/GuiTests.csproj -- (Get-Command pwsh).Source
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($test in 'tests/Test-KernelInstall.ps1','tests/test_json_builders.ps1','tests/test_rule_validation.ps1') {
+            pwsh -NoProfile -File $test
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Restore Dependencies
+        run: |
+          dotnet restore sing-box/main.csproj -r win-x64 -p:RuntimeIdentifiers=win-x64 -p:Platform=x64
+
+      - name: Publish WinUI 3 App (Native AOT Unpackaged)
+        env:
+          GuiRepository: ${{ vars.GUI_REPOSITORY || github.repository }}
+        shell: pwsh
+        run: |
+          dotnet publish sing-box/main.csproj `
+            --no-restore -c Release -p:Platform=x64 -p:RuntimeIdentifiers=win-x64 `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishAot=true `
+            -p:WindowsPackageType=None `
+            -p:WindowsAppSDKSelfContained=true `
+            -o output/main
+
+      - name: Create portable installs and GitHub Releases updates
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dotnet tool restore
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = ([xml](Get-Content -Raw sing-box/main.csproj)).Project.PropertyGroup.Version
+          "number=$version" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "The release tag must match the project version v$version"
+          }
+          $options = @()
+          # The first v4 release has no compatible delta base.
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -or '${{ inputs.create_release }}' -eq 'true') {
+            # Keep the stable delta chain independent of prereleases and publication order.
+            $assets = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name as $tag | .assets[] | select(.state == "uploaded") | [$tag,.name] | @tsv'
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $previous = $null
+            foreach ($entry in $assets) {
+              $tag, $name = $entry -split "`t", 2
+              if ($name -cmatch '^SingBoxGUI-(\d+\.\d+\.\d+)-full\.[0-9a-f]{64}\.[0-9a-f]{64}\.nupkg\.zip$') {
+                $candidate = [semver]$Matches[1]
+                if ($tag -cne "v$candidate" -or $candidate.Major -lt 4 -or $candidate -ge [semver]$version) { continue }
+                if ($null -eq $previous -or $candidate -gt $previous) {
+                  $previous = $candidate
+                  $previousFile = $name
+                }
+              }
+            }
+            if ($previous) {
+              gh release download "v$previous" --repo "$env:GITHUB_REPOSITORY" --pattern $previousFile --dir build/previous
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $options = @('--previous', "build/previous/$previousFile")
+            }
+          }
+          python scripts/package_gui.py @options
+
+      - name: Verify and launch both x64 portable packages
+        shell: pwsh
+        run: ./tests/Test-PortablePackages.ps1
+
+      - name: Verify full and delta upgrades with a local test release
+        shell: pwsh
+        run: |
+          $version = [semver]'${{ steps.version.outputs.number }}'
+          $next = "$($version.Major).$($version.Minor).$($version.Patch + 1)"
+          $base = (Get-ChildItem artifacts/v4 -Filter '*-full.*.nupkg.zip').FullName
+          python scripts/package_gui.py --version $next --previous $base --output-dir build/test-upgrade
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tests/Test-VelopackUpgrade.ps1 -PreviousPortable "artifacts/v4/SingBoxGUI-$version-win-x64.zip" -PreviousFull $base -Updates build/test-upgrade
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SingBoxGUI-win-x64-packages
+          path: artifacts/v4/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish verified packages
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.create_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages tested by the Windows job
+        uses: actions/download-artifact@v8
+        with:
+          name: SingBoxGUI-win-x64-packages
+          path: artifacts
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "v$VERSION" artifacts/*.zip --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --generate-notes "${flags[@]}"

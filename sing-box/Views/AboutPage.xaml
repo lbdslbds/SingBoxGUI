@@ -1,0 +1,110 @@
+<Page
+    x:Class="SingBoxConfigGUI.Views.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Padding="36,36,36,36" MaxWidth="680" HorizontalAlignment="Center" RowSpacing="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 顶部 Logo 与版本信息 -->
+            <StackPanel Grid.Row="0" HorizontalAlignment="Center" Spacing="14">
+                <!-- sing-box 经典矢量 Logo 80x80 -->
+                <Border
+                    Width="88"
+                    Height="88"
+                    CornerRadius="18"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center">
+                    <Canvas Width="50" Height="50" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Path
+                            Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                            Data="M 6,0 H 26 V 24 H 50 V 44 A 6,6 0 0,1 44,50 H 6 A 6,6 0 0,1 0,44 V 6 A 6,6 0 0,1 6,0 Z M 7,7 V 43 H 43 V 31 H 26 V 7 Z" />
+                        <Path
+                            Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                            Data="M 32,5 H 45 A 4,4 0 0,1 49,9 V 22 H 32 Z M 37,10 V 17 H 44 V 10 Z" />
+                    </Canvas>
+                </Border>
+
+                <TextBlock
+                    Text="sing-box Fluent Controller"
+                    FontSize="24"
+                    FontWeight="Bold"
+                    HorizontalAlignment="Center" />
+
+                <TextBlock
+                    x:Name="VersionText"
+                    Text="GUI 版本"
+                    FontSize="13"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    HorizontalAlignment="Center" />
+
+                <StackPanel HorizontalAlignment="Center" Spacing="8" Width="220">
+                    <Button
+                        x:Name="BtnCheckUpdate"
+                        Content="检查 GUI 更新"
+                        HorizontalAlignment="Stretch"
+                        Click="BtnCheckUpdate_Click" />
+                    <ProgressBar
+                        x:Name="DownloadProgress"
+                        Visibility="Collapsed"
+                        Height="4"
+                        HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 项目介绍卡片 -->
+            <Border
+                Grid.Row="1"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="20">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="关于本项目" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock
+                        Text="使用 SingBoxGUI 管理 sing-box 内核、导入订阅、切换本地配置和编辑规则集。客户端基于 WinUI 3，应用更新通过 GitHub Releases 提供。"
+                        FontSize="13"
+                        TextWrapping="Wrap"
+                        LineHeight="22"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- 快捷链接卡片 -->
+            <Border
+                Grid.Row="2"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="20">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="相关资源" FontSize="16" FontWeight="SemiBold" />
+
+                    <HyperlinkButton x:Name="RepositoryLink" Click="OpenGitHub_Click" />
+                    <HyperlinkButton Content="sing-box 官方文档 (sing-box.sagernet.org)" Click="OpenSingBoxDocs_Click" />
+                </StackPanel>
+            </Border>
+
+            <!-- 底注 -->
+            <TextBlock
+                Grid.Row="3"
+                Text="Copyright © 2026. Powered by Open-Source Community."
+                FontSize="12"
+                HorizontalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+        </Grid>
+    </ScrollViewer>
+</Page>
