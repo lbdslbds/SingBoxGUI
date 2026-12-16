@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:helpers="using:SingBoxConfigGUI.Helpers"
+    xmlns:controls="using:SingBoxConfigGUI.Controls"
     mc:Ignorable="d">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -30,10 +31,6 @@
                         <PasswordBox Grid.Column="1" x:Name="SubscriptionAddress" Header="订阅链接" PlaceholderText="https://… 或 sing-box://import-remote-profile?url=…" />
                         <Button Grid.Column="2" VerticalAlignment="Bottom" Content="导入订阅" Click="Import_Click" Style="{StaticResource AccentButtonStyle}" />
                     </Grid>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button x:Name="RefreshSubscription" Content="刷新所选订阅" Click="RefreshSubscription_Click" />
-                        <Button x:Name="ForgetSubscription" Content="解除订阅" Click="Forget_Click" />
-                    </StackPanel>
                 </StackPanel>
                 <InfoBar x:Name="SubscriptionStatus" IsOpen="False" />
             </StackPanel>
@@ -49,17 +46,28 @@
                 <StackPanel Spacing="16">
                     <TextBlock Text="配置操作与诊断" FontSize="16" FontWeight="SemiBold" />
 
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="目标配置：" VerticalAlignment="Center" FontWeight="Medium" />
-                        <ComboBox
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
                             x:Name="ConfigSelector" PlaceholderText="请先添加本地配置或导入订阅" SelectionChanged="SelectionChanged"
-                            MinWidth="280">
+                            AutomationProperties.Name="目标配置">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="helpers:ConfigFileItem">
-                                    <TextBlock Text="{x:Bind DisplayName}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Bind DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
+                        <Button Grid.Column="2" x:Name="RefreshSubscription" Content="刷新所选订阅" Click="RefreshSubscription_Click" />
+                        <Button Grid.Column="3" x:Name="ForgetSubscription" Content="解除订阅" Click="Forget_Click" />
+                    </Grid>
+                    <controls:SubscriptionTraffic x:Name="Traffic" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
                         <Button
                             x:Name="BtnCheck"
                             Content="校验配置 (check)"

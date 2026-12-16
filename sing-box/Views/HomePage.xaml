@@ -9,6 +9,23 @@
     mc:Ignorable="d">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="StatusColors">
+                <VisualState x:Name="Idle" />
+                <VisualState x:Name="Online">
+                    <VisualState.Setters>
+                        <Setter Target="StatusTitleText.Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="ServiceStatusText.Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pending">
+                    <VisualState.Setters>
+                        <Setter Target="StatusTitleText.Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                        <Setter Target="ServiceStatusText.Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Grid Padding="32,20,32,24" RowSpacing="20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -17,25 +34,29 @@
             </Grid.RowDefinitions>
 
             <!-- 顶部代理模式选择栏 -->
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <TextBlock Text="代理模式：" VerticalAlignment="Center" FontWeight="SemiBold" />
-                <ComboBox
-                    x:Name="ModeComboBox" PlaceholderText="尚无配置"
-                    MinWidth="240"
-                    MaxWidth="380"
-                    SelectionChanged="ModeComboBox_SelectionChanged">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="helpers:ConfigFileItem">
-                            <TextBlock Text="{x:Bind DisplayName}" VerticalAlignment="Center" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button
-                    ToolTipService.ToolTip="刷新配置文件列表"
-                    Click="RefreshConfigs_Click">
-                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                </Button>
-                <HyperlinkButton Content="导入或刷新订阅" Click="OpenProfiles_Click" />
+            <StackPanel Grid.Row="0" Spacing="16">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MaxWidth="380" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="代理模式：" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <ComboBox Grid.Column="1" x:Name="ModeComboBox" PlaceholderText="尚无配置" HorizontalAlignment="Stretch"
+                              SelectionChanged="ModeComboBox_SelectionChanged">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="helpers:ConfigFileItem">
+                                <TextBlock Text="{x:Bind DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="2" ToolTipService.ToolTip="刷新配置文件列表" Click="RefreshConfigs_Click">
+                        <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                    </Button>
+                    <HyperlinkButton Grid.Column="3" Content="导入或刷新订阅" Click="OpenProfiles_Click" />
+                </Grid>
+                <controls:SubscriptionTraffic x:Name="Traffic" />
             </StackPanel>
 
             <!-- 中部大圆形连接核心控制区 -->
@@ -48,14 +69,14 @@
                     FontSize="22"
                     FontWeight="Bold"
                     HorizontalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                 <TextBlock
                     x:Name="StatusHintText"
                     Text="点击上方按钮启动 sing-box 核心代理"
                     FontSize="13"
                     HorizontalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
 
             <!-- 底部两组 Fluent 状态与控制卡片 -->
@@ -122,7 +143,7 @@
                             <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ApiEndpointText" Text="127.0.0.1:9090" HorizontalAlignment="Right" FontWeight="Medium" />
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="运行状态：" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ServiceStatusText" Text="未运行" HorizontalAlignment="Right" FontWeight="Bold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ServiceStatusText" Text="未运行" HorizontalAlignment="Right" FontWeight="Bold" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
 
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="内核版本：" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Grid.Row="2" Grid.Column="1" x:Name="KernelVersionText" Text="检测中..." HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />

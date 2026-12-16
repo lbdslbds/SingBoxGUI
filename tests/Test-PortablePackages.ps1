@@ -5,6 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $scratch = Join-Path ([IO.Path]::GetTempPath()) "singbox-packages-$([guid]::NewGuid())"
 $standardHash = $null
+$standardExe = $null
 foreach ($bundled in @($false, $true)) {
     $suffix = if ($bundled) { '-with-assets' } else { '' }
     $name = "SingBoxGUI-$Version-win-x64$suffix"
@@ -15,15 +16,22 @@ foreach ($bundled in @($false, $true)) {
         if ((Get-Item -LiteralPath (Join-Path $dir $file)).Length -eq 0) { throw "$name contains an empty $file" }
     }
     if (!(Test-Path -LiteralPath (Join-Path $dir '.portable'))) { throw 'Missing portable marker' }
-    if (Get-ChildItem -LiteralPath $dir -Force -Recurse -File | Where-Object { $_.Name -match '\.(json|j2|session|db)$' }) {
+    $files = Get-ChildItem -LiteralPath $dir -Force -Recurse -File
+    if ($files | Where-Object { $_.Name -match '\.(json|j2|session|db)$' }) {
         throw "$name includes private configuration or state"
     }
+    # A Native AOT build must run without a managed entry assembly or a local CoreCLR.
+    $managed = $files | Where-Object { $_.Name -in 'main.dll','coreclr.dll','clrjit.dll','hostfxr.dll','System.Private.CoreLib.dll' }
+    if ($managed) { throw "$name includes unexpected .NET runtime files: $($managed.Name -join ', ')" }
+    $ml = $files | Where-Object { $_.Name -match '^(onnxruntime.*|Microsoft\.ML\.OnnxRuntime.*|DirectML|NPUDetect|Microsoft\.Windows\.(AI|Workloads)(\..*)?)\.dll$' }
+    if ($ml) { throw "$name includes unused AI/ML libraries: $($ml.Name -join ', ')" }
     foreach ($file in 'sing-box.exe','libcronet.dll') {
         $path = Join-Path $dir $file
         if ((Test-Path -LiteralPath $path -PathType Leaf) -ne $bundled) { throw "$name has incorrect contents for $file" }
         if ($bundled -and (Get-Item -LiteralPath $path).Length -eq 0) { throw "$name contains an empty $file" }
     }
     $exe = Join-Path $dir 'current/main.exe'
+    if (!$bundled) { $standardExe = $exe }
     $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($exe))
     try {
         if ($reader.ReadUInt16() -ne 0x5a4d) { throw "$name has no DOS header" }
@@ -47,7 +55,25 @@ foreach ($bundled in @($false, $true)) {
         if ((Get-ChildItem -LiteralPath $dir -Recurse -Filter 'crash_*.log') -or !$ready) {
             throw "Startup failed for $name in $dir (title '$($app.MainWindowTitle)')"
         }
-        Write-Host "Verified $name | $($zip.Length) bytes | x64 | $($app.MainWindowTitle)"
+        # The second pass launches the other portable directory while the bundled app owns the session.
+        $window = $app.MainWindowHandle
+        $duplicate = Start-Process -FilePath $standardExe -WorkingDirectory (Split-Path $standardExe) -WindowStyle Hidden -PassThru
+        try {
+            if (!$duplicate.WaitForExit(10000) -or $duplicate.ExitCode -ne 0) {
+                throw "Duplicate launch of $standardExe did not exit cleanly"
+            }
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -ne $window -or !$app.Responding) {
+                throw 'Duplicate launch replaced or disrupted the original window'
+            }
+        } finally {
+            if (!$duplicate.HasExited) {
+                [void]$duplicate.CloseMainWindow()
+                if (!$duplicate.WaitForExit(4000)) { $duplicate.Kill() }
+            }
+            $duplicate.Dispose()
+        }
+        Write-Host "Verified $name | $($zip.Length) bytes | x64 Native AOT | no AI/ML libraries | single instance | $($app.MainWindowTitle)"
     } finally {
         if ($app -and !$app.HasExited) {
             [void]$app.CloseMainWindow()

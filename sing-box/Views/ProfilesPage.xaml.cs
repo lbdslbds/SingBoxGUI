@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net.Http;
-using System.Threading;
-using SingBoxConfigGUI.Services;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SingBoxConfigGUI.Helpers;
+using SingBoxConfigGUI.Services;
 
 namespace SingBoxConfigGUI.Views;
 
@@ -26,8 +24,7 @@ public sealed partial class ProfilesPage : Page
         LoadConfigs();
     }
 
-    private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-    private readonly SubscriptionService subscriptions = new(FileHelper.GetWorkDir(), Client);
+    private readonly SubscriptionService subscriptions = SubscriptionService.Instance;
 
     private void LoadConfigs(string? selected = null)
     {
@@ -50,16 +47,10 @@ public sealed partial class ProfilesPage : Page
         BtnCheck.IsEnabled = BtnFormat.IsEnabled = BtnMerge.IsEnabled = selected != null;
         RefreshSubscription.IsEnabled = ForgetSubscription.IsEnabled =
             selected != null && subscriptions.IsSubscription(selected.FullPath);
+        Traffic.ShowProfile(selected?.FullPath);
     }
 
     private string GetSelectedConfigPath() => ((ConfigFileItem)ConfigSelector.SelectedItem).FullPath;
-
-    private static async Task ValidateAsync(string file, CancellationToken ct)
-    {
-        var dir = Path.GetDirectoryName(file)!;
-        var check = await ProcessHelper.RunSingBoxAsync(["check", "-c", file, "-D", dir], dir, ct);
-        if (check.ExitCode != 0) throw new InvalidDataException("内核校验未通过，原配置未更改。请检查订阅内容和内核版本。");
-    }
 
     private async void Import_Click(object sender, RoutedEventArgs e) => await FetchAsync(true);
     private async void RefreshSubscription_Click(object sender, RoutedEventArgs e) => await FetchAsync(false);
@@ -72,8 +63,7 @@ public sealed partial class ProfilesPage : Page
         SubscriptionStatus.Message = "正在下载并检查订阅…";
         try
         {
-            bool hasCore = File.Exists(ProcessHelper.CorePath);
-            Func<string, CancellationToken, Task>? validate = hasCore ? ValidateAsync : null;
+            var validate = SubscriptionService.GetValidator();
             string file;
             if (create)
             {
@@ -93,8 +83,8 @@ public sealed partial class ProfilesPage : Page
                 await subscriptions.RefreshAsync(file, validate);
             }
             LoadConfigs(file);
-            SubscriptionStatus.Severity = hasCore ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
-            SubscriptionStatus.Message = hasCore ? "配置已保存并通过内核校验，下次连接时可使用。" :
+            SubscriptionStatus.Severity = validate != null ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
+            SubscriptionStatus.Message = validate != null ? "配置已保存并通过内核校验，下次连接时可使用。" :
                 "已保存配置。当前仅检查了 JSON 结构，安装内核后请校验。";
         }
         catch (Exception ex)
@@ -110,7 +100,7 @@ public sealed partial class ProfilesPage : Page
         try
         {
             subscriptions.Forget(GetSelectedConfigPath());
-            UpdateButtons();
+            LoadConfigs();
             SubscriptionStatus.Severity = InfoBarSeverity.Success;
             SubscriptionStatus.Message = "订阅链接已移除，本地配置已保留。";
         }

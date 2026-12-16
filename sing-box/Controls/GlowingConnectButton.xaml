@@ -30,6 +30,38 @@
     </UserControl.Resources>
 
     <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ButtonStates">
+                <VisualState x:Name="Idle" />
+                <VisualState x:Name="Hover">
+                    <VisualState.Setters>
+                        <Setter Target="OuterRing.Stroke" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="OuterRing.StrokeThickness" Value="4" />
+                        <Setter Target="LogoOuterPath.Fill" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="LogoInnerPath.Fill" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Connected">
+                    <VisualState.Setters>
+                        <Setter Target="OuterRing.Stroke" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="OuterRing.StrokeThickness" Value="4" />
+                        <Setter Target="CoreDisc.Fill" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <Setter Target="LogoOuterPath.Fill" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        <Setter Target="LogoInnerPath.Fill" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pending">
+                    <VisualState.Setters>
+                        <Setter Target="ConnectingRing.Visibility" Value="Visible" />
+                        <Setter Target="ConnectingRing.IsActive" Value="True" />
+                        <Setter Target="OuterRing.Stroke" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                        <Setter Target="LogoOuterPath.Fill" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                        <Setter Target="LogoInnerPath.Fill" Value="{ThemeResource SystemFillColorCautionBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
         <!-- 外部呼吸/律动光晕 -->
         <Ellipse
             x:Name="GlowEllipse"
@@ -56,14 +88,14 @@
             Height="168"
             IsActive="False"
             Visibility="Collapsed"
-            Foreground="#F1C40F" />
+            Foreground="{ThemeResource SystemFillColorCautionBrush}" />
 
         <!-- 主体按钮外圈及阴影背景 -->
         <Ellipse
             x:Name="OuterRing"
             Width="156"
             Height="156"
-            Stroke="#30888888"
+            Stroke="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
             StrokeThickness="3" />
 
         <!-- 按钮核心圆盘 -->
@@ -78,12 +110,12 @@
             <!-- 外层带切口方框 -->
             <Path
                 x:Name="LogoOuterPath"
-                Fill="#888888"
+                Fill="{ThemeResource TextFillColorPrimaryBrush}"
                 Data="F1 M 6,0 H 26 V 24 H 50 V 44 A 6,6 0 0,1 44,50 H 6 A 6,6 0 0,1 0,44 V 6 A 6,6 0 0,1 6,0 Z M 7,7 V 43 H 43 V 31 H 26 V 7 Z" />
             <!-- 内层嵌套小方块 -->
             <Path
                 x:Name="LogoInnerPath"
-                Fill="#888888"
+                Fill="{ThemeResource TextFillColorPrimaryBrush}"
                 Data="F1 M 32,5 H 45 A 4,4 0 0,1 49,9 V 22 H 32 Z M 37,10 V 17 H 44 V 10 Z" />
         </Canvas>
     </Grid>

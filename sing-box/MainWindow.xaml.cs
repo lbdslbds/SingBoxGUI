@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
     private bool _isSized = false;
     private bool _startupChecksStarted;
     private readonly CancellationTokenSource _windowLifetime = new();
+    private readonly SubscriptionScheduler _subscriptions = new(SubscriptionService.Instance.RefreshAllAsync);
     private StagedUpdate? _downloadedGuiUpdate;
     private int _statusGeneration;
     private bool _isMissingKernelNotice;
@@ -82,7 +83,7 @@ public sealed partial class MainWindow : Window
     {
         this.InitializeComponent();
         CurrentInstance = this;
-        this.Title = "sing-box Fluent Controller";
+        this.Title = SingleInstance.WindowTitle;
 
         TryInitWindowGeometry();
         TrySetWindowIcon();
@@ -254,6 +255,7 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() =>
         {
             if (_windowLifetime.IsCancellationRequested) return;
+            ConfigureSubscriptionTimer(config);
             UpdateTrayToolTip();
             // Recheck the notice on the UI thread: a GUI update may have replaced it meanwhile.
             if (_windowLifetime.IsCancellationRequested || !_isMissingKernelNotice ||
@@ -335,6 +337,10 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void ConfigureSubscriptionTimer(AppConfigModel config) =>
+        _subscriptions.SetInterval(config.AutoRefreshSubscriptions
+            ? TimeSpan.FromMinutes(config.SubscriptionRefreshMinutes) : Timeout.InfiniteTimeSpan);
+
     private async void NavView_Loaded(object sender, RoutedEventArgs e)
     {
         if (_startupChecksStarted) return;
@@ -346,6 +352,9 @@ public sealed partial class MainWindow : Window
             ContentFrame.Navigate(typeof(Views.HomePage));
         }
         MemoryHelper.ScheduleTrim(1500);
+        var config = SettingsService.Instance.Config;
+        ConfigureSubscriptionTimer(config);
+        _ = _subscriptions.RunAsync(config.RefreshSubscriptionsOnStartup, _windowLifetime.Token);
         await RunStartupChecksAsync();
     }
 

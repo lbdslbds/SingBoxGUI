@@ -1,8 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using SingBoxConfigGUI.Helpers;
@@ -11,14 +10,22 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace SingBoxConfigGUI.Views;
 
+// The compiled template updates both properties together when a ListView row is reused.
+public sealed record LogRow(LogEntry Entry, Style BadgeStyle)
+{
+    public override string ToString() => Entry.DisplayText;
+}
+
 public sealed partial class LogsPage : Page
 {
-    private readonly ObservableCollection<LogEntry> _displayedLogs = new();
+    private readonly Dictionary<LogLevel, Style> _badgeStyles;
+    private readonly ObservableCollection<LogRow> _displayedLogs = new();
     private string _currentFilter = string.Empty;
 
     public LogsPage()
     {
         this.InitializeComponent();
+        _badgeStyles = Enum.GetValues<LogLevel>().ToDictionary(level => level, level => (Style)Resources[$"Log{level}"]);
         LogListView.ItemsSource = _displayedLogs;
 
         this.Loaded += LogsPage_Loaded;
@@ -42,35 +49,27 @@ public sealed partial class LogsPage : Page
     private void ReloadLogs()
     {
         _displayedLogs.Clear();
-        var all = LogService.Instance.GetAllLogs();
-        foreach (var log in all)
-        {
-            if (MatchesFilter(log))
-            {
-                _displayedLogs.Add(log);
-            }
-        }
+        foreach (var entry in LogService.Instance.GetAllLogs())
+            AddIfMatched(entry);
 
-        ScrollToBottom();
+        if (AutoScrollSwitch.IsOn) ScrollToBottom();
+    }
+
+    private bool AddIfMatched(LogEntry entry)
+    {
+        if (!entry.Matches(_currentFilter)) return false;
+        _displayedLogs.Add(new LogRow(entry, _badgeStyles[entry.Level]));
+        if (_displayedLogs.Count > LogService.MaxCapacity)
+            _displayedLogs.RemoveAt(0);
+        return true;
     }
 
     private void OnLogAdded(LogEntry entry)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (MatchesFilter(entry))
-            {
-                _displayedLogs.Add(entry);
-                if (_displayedLogs.Count > 2000)
-                {
-                    _displayedLogs.RemoveAt(0);
-                }
-
-                if (AutoScrollSwitch.IsOn)
-                {
-                    ScrollToBottom();
-                }
-            }
+            if (AddIfMatched(entry) && AutoScrollSwitch.IsOn)
+                ScrollToBottom();
         });
     }
 
@@ -80,12 +79,6 @@ public sealed partial class LogsPage : Page
         {
             _displayedLogs.Clear();
         });
-    }
-
-    private bool MatchesFilter(LogEntry entry)
-    {
-        if (string.IsNullOrWhiteSpace(_currentFilter)) return true;
-        return entry.RawText.Contains(_currentFilter, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ScrollToBottom()

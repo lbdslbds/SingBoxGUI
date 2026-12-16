@@ -1,0 +1,20 @@
+<UserControl
+    x:Class="SingBoxConfigGUI.Controls.SubscriptionTraffic"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed">
+    <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="5" VerticalAlignment="Center">
+            <TextBlock x:Name="Balance" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <ProgressBar x:Name="Used" Maximum="100" AutomationProperties.Name="账户流量已用比例" />
+            <TextBlock x:Name="Detail" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+        <Button Grid.Column="1" x:Name="Refresh" Content="刷新流量" Click="Refresh_Click"
+                VerticalAlignment="Center" ToolTipService.ToolTip="通过订阅链接查询用量，保留本地配置" />
+    </Grid>
+</UserControl>

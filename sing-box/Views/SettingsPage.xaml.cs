@@ -44,6 +44,10 @@ public sealed partial class SettingsPage : Page
                 break;
         }
 
+        RefreshOnStartupSwitch.IsOn = cfg.RefreshSubscriptionsOnStartup;
+        AutoRefreshSwitch.IsOn = RefreshMinutes.IsEnabled = cfg.AutoRefreshSubscriptions;
+        RefreshMinutes.Maximum = AppConfigModel.MaxRefreshMinutes;
+        RefreshMinutes.Value = cfg.SubscriptionRefreshMinutes;
         AutoCheckGuiSwitch.IsOn = cfg.AutoCheckGuiUpdate;
         GuiPrereleaseSwitch.IsOn = cfg.CheckGuiPrerelease;
         KernelPrereleaseSwitch.IsOn = cfg.CheckKernelPrerelease;
@@ -114,6 +118,28 @@ public sealed partial class SettingsPage : Page
         SettingsService.Instance.UpdateTheme(theme);
         MainWindow.CurrentInstance?.ApplyTheme(theme);
     }
+
+    private void SubscriptionSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        RefreshMinutes.IsEnabled = AutoRefreshSwitch.IsOn;
+        SaveSubscriptionSettings();
+    }
+
+    private void RefreshMinutes_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_isInitializing) return;
+        if (!double.IsFinite(args.NewValue) || args.NewValue != Math.Truncate(args.NewValue))
+        {
+            sender.Value = SettingsService.Instance.Config.SubscriptionRefreshMinutes;
+            return;
+        }
+        SaveSubscriptionSettings();
+    }
+
+    private void SaveSubscriptionSettings() =>
+        SettingsService.Instance.UpdateSubscriptionRefresh(RefreshOnStartupSwitch.IsOn,
+            AutoRefreshSwitch.IsOn, (int)RefreshMinutes.Value);
 
     private void AutoCheckGuiSwitch_Toggled(object sender, RoutedEventArgs e)
     {

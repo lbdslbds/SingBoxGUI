@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using SingBoxConfigGUI.Services;
 using Windows.Storage.Pickers;
 
 namespace SingBoxConfigGUI.Helpers;
@@ -70,9 +71,10 @@ public static class FileHelper
             {
                 var name = Path.GetFileNameWithoutExtension(file);
                 var rel = Path.Combine("custom_configs", Path.GetFileName(file));
+                var kind = SubscriptionService.Instance.IsSubscription(file) ? "远程订阅" : "本地配置";
                 list.Add(new ConfigFileItem
                 {
-                    DisplayName = $"⚙ {name} (本地配置)",
+                    DisplayName = $"⚙ {name} ({kind})",
                     RelativePath = rel,
                     FullPath = file,
                     IsBuiltIn = false

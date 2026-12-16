@@ -2,14 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using SingBoxConfigGUI.Helpers;
 using SingBoxConfigGUI.Services;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.UI;
 
 namespace SingBoxConfigGUI.Views;
 
@@ -61,47 +58,45 @@ public sealed partial class HomePage : Page
         ConnectBtn.IsEnabled = state != ConnectionState.Disconnected || _configFiles.Count > 0;
         ConnectBtn.State = state;
         ApiEndpointText.Text = SingBoxService.Instance.ApiEndpoint;
+        VisualStateManager.GoToState(this, state switch
+        {
+            ConnectionState.Connected => "Online",
+            ConnectionState.Connecting or ConnectionState.Disconnecting => "Pending",
+            _ => "Idle"
+        }, false);
 
         switch (state)
         {
             case ConnectionState.Connected:
                 StatusTitleText.Text = "已连接";
-                StatusTitleText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x2E, 0xCC, 0x71));
                 StatusHintText.Text = "sing-box 内核正在运行，官方网络面板已就绪";
 
                 ServiceStatusText.Text = "正在运行";
-                ServiceStatusText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x2E, 0xCC, 0x71));
                 ModeComboBox.IsEnabled = false;
                 break;
 
             case ConnectionState.Connecting:
                 StatusTitleText.Text = "正在连接...";
-                StatusTitleText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xF1, 0xC4, 0x0F));
                 StatusHintText.Text = "正在初始化代理内核并载入路由规则...";
 
                 ServiceStatusText.Text = "正在启动...";
-                ServiceStatusText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xF1, 0xC4, 0x0F));
                 ModeComboBox.IsEnabled = false;
                 break;
 
             case ConnectionState.Disconnecting:
                 StatusTitleText.Text = "正在断开...";
-                StatusTitleText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0x7E, 0x22));
                 StatusHintText.Text = "正在发送优雅中断信号并还原网络设置...";
 
                 ServiceStatusText.Text = "正在停止...";
-                ServiceStatusText.Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0xE6, 0x7E, 0x22));
                 ModeComboBox.IsEnabled = false;
                 break;
 
             case ConnectionState.Disconnected:
             default:
                 StatusTitleText.Text = "未连接";
-                StatusTitleText.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
                 StatusHintText.Text = _configFiles.Count == 0 ? "请先在「配置文件」导入订阅，或将 JSON 放入本地配置目录" : "点击上方按钮启动 sing-box 核心代理";
 
                 ServiceStatusText.Text = "未运行";
-                ServiceStatusText.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
                 ModeComboBox.IsEnabled = true;
                 break;
         }
@@ -142,6 +137,7 @@ public sealed partial class HomePage : Page
             }
         }
         finally { _updatingConfigSelection = false; }
+        Traffic.ShowProfile((ModeComboBox.SelectedItem as ConfigFileItem)?.FullPath);
         UpdateStateDisplay(SingBoxService.Instance.State);
     }
 
@@ -175,6 +171,7 @@ public sealed partial class HomePage : Page
     {
         if (!_updatingConfigSelection && ModeComboBox.SelectedItem is ConfigFileItem item)
         {
+            Traffic.ShowProfile(item.FullPath);
             SettingsService.Instance.UpdateProxyMode(item.RelativePath);
         }
     }

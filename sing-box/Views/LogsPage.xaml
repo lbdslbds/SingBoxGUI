@@ -4,8 +4,88 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:services="using:SingBoxConfigGUI.Services"
+    xmlns:views="using:SingBoxConfigGUI.Views"
     mc:Ignorable="d">
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TraceText" Color="#48576B" />
+                    <SolidColorBrush x:Key="TraceFill" Color="#E9EEF4" />
+                    <SolidColorBrush x:Key="DebugText" Color="#006653" />
+                    <SolidColorBrush x:Key="DebugFill" Color="#D9F4EB" />
+                    <SolidColorBrush x:Key="InfoText" Color="#005E9F" />
+                    <SolidColorBrush x:Key="InfoFill" Color="#E0F1FF" />
+                    <SolidColorBrush x:Key="WarnText" Color="#824600" />
+                    <SolidColorBrush x:Key="WarnFill" Color="#FFF0CA" />
+                    <SolidColorBrush x:Key="ErrorText" Color="#B42318" />
+                    <SolidColorBrush x:Key="ErrorFill" Color="#FFE5E0" />
+                    <SolidColorBrush x:Key="CriticalText" Color="White" />
+                    <SolidColorBrush x:Key="FatalFill" Color="#AC103C" />
+                    <SolidColorBrush x:Key="PanicFill" Color="#7621A0" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="TraceText" Color="#CDD7E5" />
+                    <SolidColorBrush x:Key="TraceFill" Color="#353E49" />
+                    <SolidColorBrush x:Key="DebugText" Color="#78E2C6" />
+                    <SolidColorBrush x:Key="DebugFill" Color="#153F37" />
+                    <SolidColorBrush x:Key="InfoText" Color="#8FD3FF" />
+                    <SolidColorBrush x:Key="InfoFill" Color="#153C59" />
+                    <SolidColorBrush x:Key="WarnText" Color="#FFD477" />
+                    <SolidColorBrush x:Key="WarnFill" Color="#513812" />
+                    <SolidColorBrush x:Key="ErrorText" Color="#FFADA2" />
+                    <SolidColorBrush x:Key="ErrorFill" Color="#582621" />
+                    <SolidColorBrush x:Key="CriticalText" Color="#201323" />
+                    <SolidColorBrush x:Key="FatalFill" Color="#FF819F" />
+                    <SolidColorBrush x:Key="PanicFill" Color="#D9A2FF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TraceText" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TraceFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="DebugText" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="DebugFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="InfoText" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="InfoFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="WarnText" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="WarnFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ErrorText" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ErrorFill" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="CriticalText" Color="{ThemeResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="FatalFill" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="PanicFill" Color="{ThemeResource SystemColorHighlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="LogTrace" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource TraceText}" />
+                <Setter Property="Background" Value="{ThemeResource TraceFill}" />
+            </Style>
+            <Style x:Key="LogDebug" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource DebugText}" />
+                <Setter Property="Background" Value="{ThemeResource DebugFill}" />
+            </Style>
+            <Style x:Key="LogInfo" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource InfoText}" />
+                <Setter Property="Background" Value="{ThemeResource InfoFill}" />
+            </Style>
+            <Style x:Key="LogWarn" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource WarnText}" />
+                <Setter Property="Background" Value="{ThemeResource WarnFill}" />
+            </Style>
+            <Style x:Key="LogError" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource ErrorText}" />
+                <Setter Property="Background" Value="{ThemeResource ErrorFill}" />
+            </Style>
+            <Style x:Key="LogFatal" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource CriticalText}" />
+                <Setter Property="Background" Value="{ThemeResource FatalFill}" />
+            </Style>
+            <Style x:Key="LogPanic" TargetType="ContentPresenter">
+                <Setter Property="Foreground" Value="{ThemeResource CriticalText}" />
+                <Setter Property="Background" Value="{ThemeResource PanicFill}" />
+            </Style>
+        </ResourceDictionary>
+    </Page.Resources>
 
     <Grid RowSpacing="12" Padding="24,16,24,24">
         <Grid.RowDefinitions>
@@ -63,19 +143,41 @@
                 x:Name="LogListView"
                 SelectionMode="Extended"
                 IsItemClickEnabled="False">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="MinHeight" Value="30" />
+                        <Setter Property="Padding" Value="8,0" />
+                    </Style>
+                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="services:LogEntry">
-                        <Grid Padding="0,2">
+                    <DataTemplate x:DataType="views:LogRow">
+                        <Grid ColumnSpacing="12" Padding="0,3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock
+                                Text="{x:Bind Entry.TimeFormatted}"
+                                ToolTipService.ToolTip="{x:Bind Entry.Details}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                FontFamily="Consolas, Cascadia Code, Courier New"
+                                FontSize="12" Margin="0,3,0,0" VerticalAlignment="Top" />
+                            <ContentPresenter
+                                Grid.Column="1" MinWidth="50" Padding="6,2" CornerRadius="4"
+                                Style="{x:Bind BadgeStyle}"
+                                Content="{x:Bind Entry.LevelText}"
+                                HorizontalContentAlignment="Center" VerticalAlignment="Top"
+                                FontFamily="Consolas, Cascadia Code, Courier New"
+                                FontWeight="Bold" FontSize="12" />
+                            <TextBlock
+                                Grid.Column="2" Margin="0,3,0,2" VerticalAlignment="Top"
                                 FontFamily="Consolas, Cascadia Code, Courier New"
                                 FontSize="12"
                                 TextWrapping="Wrap"
                                 IsTextSelectionEnabled="True">
-                                <Run Text="{x:Bind TimeFormatted, Mode=OneTime}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                <Run Text=" " />
-                                <Run Text="{x:Bind Level, Mode=OneTime}" FontWeight="SemiBold" Foreground="{ThemeResource AccentFillColorDefaultBrush}" />
-                                <Run Text=" " />
-                                <Run Text="{x:Bind RawText, Mode=OneTime}" />
+                                <Run Text="{x:Bind Entry.SourceLabel}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /><Run Text="{x:Bind Entry.Message}" />
                             </TextBlock>
                         </Grid>
                     </DataTemplate>

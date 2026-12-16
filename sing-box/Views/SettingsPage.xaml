@@ -13,6 +13,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- 页面标题 -->
@@ -118,9 +119,39 @@
                 </Grid>
             </Border>
 
-            <!-- 3. 更新设置卡片 -->
+            <Border Grid.Row="3" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="20">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="订阅自动更新" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="刷新所有已绑定的订阅和账户流量。新配置会覆盖本地编辑，下次连接时生效，不中断当前代理。"
+                               TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="启动时更新订阅" VerticalAlignment="Center" />
+                        <ToggleSwitch Grid.Column="1" x:Name="RefreshOnStartupSwitch" HorizontalAlignment="Right"
+                                      AutomationProperties.Name="启动时更新订阅" Toggled="SubscriptionSwitch_Toggled" />
+                        <TextBlock Grid.Row="1" Text="定时更新订阅" VerticalAlignment="Center" />
+                        <ToggleSwitch Grid.Row="1" Grid.Column="1" x:Name="AutoRefreshSwitch" HorizontalAlignment="Right"
+                                      AutomationProperties.Name="定时更新订阅" Toggled="SubscriptionSwitch_Toggled" />
+                        <TextBlock Grid.Row="2" Text="更新间隔（分钟）" VerticalAlignment="Center" />
+                        <NumberBox Grid.Row="2" Grid.Column="1" x:Name="RefreshMinutes" Minimum="1"
+                                   SmallChange="1" LargeChange="10" SpinButtonPlacementMode="Inline" Width="150"
+                                   AutomationProperties.Name="订阅更新间隔（分钟）" ValueChanged="RefreshMinutes_ValueChanged" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 应用与内核更新 -->
             <Border
-                Grid.Row="3"
+                Grid.Row="4"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"

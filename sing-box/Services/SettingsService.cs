@@ -15,6 +15,16 @@ public class AppConfigModel
 
     public string ProxyMode { get; set; } = string.Empty;
 
+    public bool RefreshSubscriptionsOnStartup { get; set; } = true;
+    public bool AutoRefreshSubscriptions { get; set; } = true;
+
+    public const int MaxRefreshMinutes = (int)((uint.MaxValue - 1) / 60_000);
+    public int SubscriptionRefreshMinutes
+    {
+        get;
+        set => field = value is >= 1 and <= MaxRefreshMinutes ? value : 30;
+    } = 30;
+
     public bool AutoCheckGuiUpdate { get; set; } = true;
 
     public bool CheckGuiPrerelease { get; set; } = false;
@@ -97,6 +107,14 @@ public class SettingsService
     public void UpdateProxyMode(string proxyMode)
     {
         _config.ProxyMode = proxyMode;
+        Save();
+    }
+
+    public void UpdateSubscriptionRefresh(bool onStartup, bool automatic, int minutes)
+    {
+        _config.RefreshSubscriptionsOnStartup = onStartup;
+        _config.AutoRefreshSubscriptions = automatic;
+        _config.SubscriptionRefreshMinutes = minutes;
         Save();
     }
 

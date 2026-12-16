@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using SingBoxConfigGUI.Services;
 
 namespace SingBoxConfigGUI;
 
@@ -25,6 +26,9 @@ public static class Program
         try
         {
             Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+            using var instance = SingleInstance.TryEnter();
+            if (instance == null) return;
+
             WinRT.ComWrappersSupport.InitializeComWrappers();
             Application.Start((p) =>
             {

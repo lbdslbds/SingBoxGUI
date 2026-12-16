@@ -36,13 +36,21 @@ if (args.FirstOrDefault() == "version")
 if (args.FirstOrDefault() == "run")
 {
     Console.WriteLine("started");
+    if (args.Contains("-c") && Path.GetFileName(args[Array.IndexOf(args, "-c") + 1]) == "订阅-Live.json")
+        await Task.Delay(TimeSpan.FromSeconds(30));
     Console.Error.WriteLine("final diagnostic");
+    return;
+}
+if (args.FirstOrDefault() == "check")
+{
+    Environment.ExitCode = File.ReadAllText(args[Array.IndexOf(args, "-c") + 1]).Contains("invalid-core") ? 1 : 0;
     return;
 }
 
 var root = Directory.CreateTempSubdirectory("singbox-v4-tests-").FullName;
 try
 {
+    LogTests.Run(root);
     ServiceTests.Run(root, args[0]);
     Console.WriteLine("PASS process shutdown, helper failure and replacement races");
     SettingsService.Instance.Config.CorePath = Environment.ProcessPath!;
@@ -119,6 +127,7 @@ try
     subs.Forget(path);
     Check(!subs.IsSubscription(path) && File.ReadAllText(path) == payload, "forget keeps offline copy");
     Console.WriteLine("PASS subscription import, refresh, validation, protected URL and unlink");
+    await SubscriptionTests.RunAsync(root);
 
     byte[] data = "mock package"u8.ToArray();
     var hash = Convert.ToHexString(SHA256.HashData(data));
