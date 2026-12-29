@@ -13,7 +13,12 @@ $testHost = Join-Path $PSScriptRoot 'GuiTests/bin/Debug/net11.0-windows'
 foreach ($mode in 'full','delta') {
     $dir = Join-Path ([IO.Path]::GetTempPath()) "singbox upgrade $mode $([guid]::NewGuid())"
     if ($PreviousInstallation) {
-        Copy-Item -LiteralPath $PreviousInstallation -Destination $dir -Recurse -Force
+        # Setup already caches its full nupkg. Start both cases without that cache
+        # and seed the exact base below only for the delta case.
+        $null = New-Item -ItemType Directory -Path $dir
+        foreach ($entry in 'current', 'Update.exe', 'SingBoxGUI.exe') {
+            Copy-Item -LiteralPath (Join-Path $PreviousInstallation $entry) -Destination $dir -Recurse
+        }
     } else {
         [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $PreviousPortable).Path, $dir)
     }
