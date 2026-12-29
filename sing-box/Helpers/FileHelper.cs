@@ -26,6 +26,10 @@ public static class FileHelper
     public static string GetWorkDir()
     {
         var locator = Velopack.Locators.VelopackLocator.Current;
+        // Keep installed user data outside the installation tree, even across reinstalls.
+        if (!locator.IsPortable && locator.AppId == GitHubReleaseSource.FrameworkPackageId)
+            return Directory.CreateDirectory(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SingBoxGUI", "Data")).FullName;
         return locator.IsPortable && !string.IsNullOrEmpty(locator.RootAppDir) ? locator.RootAppDir : GetAppDir();
     }
 

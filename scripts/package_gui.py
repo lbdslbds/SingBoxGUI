@@ -1,6 +1,7 @@
-"""Create two clean portable installs and Velopack updates for GitHub Releases."""
+"""Package Native AOT portables or the framework-dependent Windows installer."""
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -12,7 +13,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 KERNEL = ("sing-box.exe", "libcronet.dll")
 VERSION = ET.parse(ROOT / "sing-box/main.csproj").findtext(".//Version")
-PACKAGE = re.compile(r"SingBoxGUI-([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)-(full|delta)\.([0-9a-fA-F]{64})(?:\.([0-9a-fA-F]{64}))?\.nupkg\.zip")
+AOT_ID = "SingBoxGUI"
+FDD_ID = "SingBoxGUI.Fdd"
+FDD_JSON = {"main.deps.json", "main.runtimeconfig.json"}
+RUNTIME_FILES = {"coreclr.dll", "clrjit.dll", "hostfxr.dll", "hostpolicy.dll", "system.private.corelib.dll"}
+PACKAGE = re.compile(r"(SingBoxGUI(?:\.Fdd)?)-([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)-full\.([0-9a-fA-F]{64})\.([0-9a-fA-F]{64})\.nupkg\.zip")
 
 
 def sha256(path):
@@ -33,7 +38,7 @@ def payload_digest(path):
     return digest.hexdigest()
 
 
-def stage(publish, assets, dest):
+def stage(publish, assets, dest, framework_dependent=False):
     """Use only compiled app resources. Never walk the repository's configuration tree."""
     for source in publish.rglob("*"):
         rel = source.relative_to(publish)
@@ -44,29 +49,38 @@ def stage(publish, assets, dest):
                re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", p) and p not in {"zh-Hans", "zh-CN", "en-US"}
                for p in rel.parts[:-1]):
             continue
-        if name not in {"main.exe", "icon.ico", "restartagent.exe"} and source.suffix.lower() not in {
+        if name in RUNTIME_FILES or (name == "main.dll" and not framework_dependent):
+            raise ValueError(f"Unexpected .NET payload: {rel}")
+        metadata = framework_dependent and len(rel.parts) == 1 and name in FDD_JSON
+        if not metadata and name not in {"main.exe", "icon.ico", "restartagent.exe"} and source.suffix.lower() not in {
             ".dll", ".pri", ".xbf", ".png", ".jpg", ".svg", ".ttf", ".otf", ".mui"
         }:
             continue
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    for name in ("main.exe", "Microsoft.UI.Xaml.dll", "icon.ico"):
+    required = {"main.exe", "Microsoft.UI.Xaml.dll", "icon.ico"}
+    if framework_dependent:
+        required.update(FDD_JSON, {"main.dll"})
+    for name in required:
         if not (dest / name).stat().st_size:
             raise ValueError(f"Empty required file: {name}")
+    if framework_dependent:
+        options = json.loads((dest / "main.runtimeconfig.json").read_text("utf-8-sig"))["runtimeOptions"]
+        if options.get("framework") != {"name": "Microsoft.NETCore.App", "version": "11.0.0"}:
+            raise ValueError("The installer prerequisite must match the published .NET 11 runtime")
     shutil.copyfile(assets / "send_ctrl_c.exe", dest / "send_ctrl_c.exe")
 
 
-def seed_previous(previous, releases):
+def seed_previous(previous, releases, package_id=AOT_ID):
     match = PACKAGE.fullmatch(previous.name)
-    if (not match or int(match[1].split(".")[0]) < 4 or match[2] != "full" or not match[4]
+    if (not match or match[1] != package_id or int(match[2].split(".")[0]) < 4
             or sha256(previous) != match[3].lower() or payload_digest(previous) != match[4].lower()):
         raise ValueError("Expected an intact previous GitHub Releases full package")
-    shutil.copyfile(previous, releases / f"SingBoxGUI-{match[1]}-full.nupkg")
+    shutil.copyfile(previous, releases / f"{package_id}-{match[2]}-full.nupkg")
 
 
-def export(releases, assets, output, version):
-    output.mkdir(parents=True, exist_ok=True)
+def export_portables(releases, assets, output, version):
     portable = releases / "SingBoxGUI-win-Portable.zip"
     with ZipFile(portable) as z:
         names = {n.lower() for n in z.namelist()}
@@ -85,8 +99,20 @@ def export(releases, assets, output, version):
                     z.write(assets / name, name)
         temp.replace(target)
         outputs.append(target)
+    return outputs
+
+
+def export(releases, assets, output, version, package_id=AOT_ID):
+    output.mkdir(parents=True, exist_ok=True)
+    if package_id == FDD_ID:
+        installer = releases / f"{package_id}-win-Setup.exe"
+        target = output / f"SingBoxGUI-{version}-win-x64-framework-dependent-Setup.exe"
+        shutil.copyfile(installer, target)
+        outputs = [target]
+    else:
+        outputs = export_portables(releases, assets, output, version)
     for kind in ("full", "delta"):
-        source = releases / f"SingBoxGUI-{version}-{kind}.nupkg"
+        source = releases / f"{package_id}-{version}-{kind}.nupkg"
         if kind == "delta" and not source.exists():
             continue
         # Keep nupkg bytes unchanged. GitHub hosts the digest-named ZIPs directly.
@@ -97,7 +123,7 @@ def export(releases, assets, output, version):
     return outputs
 
 
-def package_gui(publish, assets, output, version=VERSION, previous=None, vpk=None):
+def package_gui(publish, assets, output, version=VERSION, previous=None, vpk=None, framework_dependent=False):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version):
         raise ValueError("Invalid release version")
     output = output.resolve()
@@ -107,29 +133,36 @@ def package_gui(publish, assets, output, version=VERSION, previous=None, vpk=Non
         stage_dir, releases = Path(temp) / "app", Path(temp) / "releases"
         stage_dir.mkdir()
         releases.mkdir()
-        stage(publish, assets, stage_dir)
+        package_id = FDD_ID if framework_dependent else AOT_ID
+        stage(publish, assets, stage_dir, framework_dependent)
         if previous:
-            seed_previous(previous, releases)
-        # The managed entry-point scanner cannot inspect a Native AOT executable.
+            seed_previous(previous, releases, package_id)
+        # Velopack checks prerequisites during Setup and updates, not on portable launch.
+        options = (["--framework", "net11.0-x64-runtime", "--noPortable"] if framework_dependent
+                   else ["--noInst", "--skipVeloAppCheck"])
         command = [str(Path(vpk).resolve())] if vpk else ["dotnet", "tool", "run", "vpk", "--"]
         subprocess.run(command + [
-            "pack", "--packId", "SingBoxGUI", "--packVersion", version, "--packTitle", "main", "--packAuthors", "SingBoxGUI",
+            "pack", "--packId", package_id, "--packVersion", version,
+            "--packTitle", "SingBoxGUI" if framework_dependent else "main", "--packAuthors", "SingBoxGUI",
             "--runtime", "win-x64", "--mainExe", "main.exe", "--icon", str(stage_dir / "icon.ico"),
-            "--packDir", str(stage_dir), "--outputDir", str(releases), "--noInst", "--skipVeloAppCheck"
+            "--packDir", str(stage_dir), "--outputDir", str(releases), *options
         ], cwd=ROOT, check=True)
-        return export(releases, assets, output, version)
+        return export(releases, assets, output, version, package_id)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--publish-dir", type=Path, default=ROOT / "output/main")
+    parser.add_argument("--framework-dependent", action="store_true", help="Build Setup.exe for the shared x64 .NET 11 runtime")
+    parser.add_argument("--publish-dir", type=Path)
     parser.add_argument("--assets-dir", type=Path, default=ROOT / "sing-box")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "artifacts/v4")
     parser.add_argument("--previous", type=Path, help="Previous GitHub Releases full package to generate a delta")
     parser.add_argument("--version", default=VERSION)
     parser.add_argument("--vpk", help="Optional path to the pinned vpk executable")
     args = parser.parse_args()
-    for path in package_gui(args.publish_dir, args.assets_dir, args.output_dir, args.version, args.previous, args.vpk):
+    publish = args.publish_dir or ROOT / ("output/framework-dependent" if args.framework_dependent else "output/main")
+    for path in package_gui(publish, args.assets_dir, args.output_dir, args.version, args.previous, args.vpk,
+                            args.framework_dependent):
         print(f"{path.name} ({path.stat().st_size:,} bytes)")
 
 

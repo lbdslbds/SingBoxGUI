@@ -57,7 +57,7 @@ public sealed class UpdateService
             var source = new GitHubReleaseSource(_httpClient, GuiRepository, prereleases, ct);
             var manager = new UpdateManager(source);
             if (!manager.IsInstalled)
-                return new UpdateFailed("请从 v4 便携包启动程序，以便使用 Velopack 更新。");
+                return new UpdateFailed("请使用 v4 便携版或安装版，以便使用 Velopack 更新。");
             var plan = await manager.CheckForUpdatesAsync();
             ct.ThrowIfCancellationRequested();
             if (plan == null) return new UpToDate();

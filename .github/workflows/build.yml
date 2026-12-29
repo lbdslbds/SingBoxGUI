@@ -107,7 +107,17 @@ jobs:
             -p:WindowsAppSDKSelfContained=true `
             -o output/main
 
-      - name: Create portable installs and GitHub Releases updates
+      - name: Publish WinUI 3 App (shared .NET 11, bundled Windows App SDK)
+        env:
+          GuiRepository: ${{ vars.GUI_REPOSITORY || github.repository }}
+        shell: pwsh
+        run: |
+          dotnet publish sing-box/main.csproj `
+            -c Release -p:Platform=x64 -p:RuntimeIdentifiers=win-x64 -r win-x64 `
+            --self-contained false -p:PublishAot=false -p:WindowsAppSDKSelfContained=true `
+            -p:IntermediateOutputPath=obj/framework-dependent/ -o output/framework-dependent
+
+      - name: Create portable builds, framework-dependent installer and updates
         id: version
         shell: pwsh
         env:
@@ -120,51 +130,70 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
             throw "The release tag must match the project version v$version"
           }
-          $options = @()
-          # The first v4 release has no compatible delta base.
+          $previous = @{}
           if ($env:GITHUB_REF_TYPE -eq 'tag' -or '${{ inputs.create_release }}' -eq 'true') {
             # Keep the stable delta chain independent of prereleases and publication order.
             $assets = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name as $tag | .assets[] | select(.state == "uploaded") | [$tag,.name] | @tsv'
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            $previous = $null
             foreach ($entry in $assets) {
               $tag, $name = $entry -split "`t", 2
-              if ($name -cmatch '^SingBoxGUI-(\d+\.\d+\.\d+)-full\.[0-9a-f]{64}\.[0-9a-f]{64}\.nupkg\.zip$') {
-                $candidate = [semver]$Matches[1]
+              if ($name -cmatch '^(SingBoxGUI(?:\.Fdd)?)-(\d+\.\d+\.\d+)-full\.[0-9a-f]{64}\.[0-9a-f]{64}\.nupkg\.zip$') {
+                $id = $Matches[1]
+                $candidate = [semver]$Matches[2]
                 if ($tag -cne "v$candidate" -or $candidate.Major -lt 4 -or $candidate -ge [semver]$version) { continue }
-                if ($null -eq $previous -or $candidate -gt $previous) {
-                  $previous = $candidate
-                  $previousFile = $name
+                if (!$previous[$id] -or $candidate -gt $previous[$id].Version) {
+                  $previous[$id] = @{ Version = $candidate; File = $name }
                 }
               }
             }
-            if ($previous) {
-              gh release download "v$previous" --repo "$env:GITHUB_REPOSITORY" --pattern $previousFile --dir build/previous
-              if ($LASTEXITCODE) { exit $LASTEXITCODE }
-              $options = @('--previous', "build/previous/$previousFile")
-            }
           }
-          python scripts/package_gui.py @options
+          foreach ($id in 'SingBoxGUI', 'SingBoxGUI.Fdd') {
+            $options = @()
+            if ($id -eq 'SingBoxGUI.Fdd') { $options += '--framework-dependent' }
+            if ($previous[$id]) {
+              $base = $previous[$id]
+              gh release download "v$($base.Version)" --repo "$env:GITHUB_REPOSITORY" --pattern $base.File --dir build/previous
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              $options += @('--previous', "build/previous/$($base.File)")
+            }
+            python scripts/package_gui.py @options
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
 
       - name: Verify and launch both x64 portable packages
         shell: pwsh
         run: ./tests/Test-PortablePackages.ps1
 
-      - name: Verify full and delta upgrades with a local test release
+      - name: Install and launch the framework-dependent package
+        shell: pwsh
+        run: |
+          ./tests/Test-FrameworkInstaller.ps1 -Installer 'artifacts/v4/SingBoxGUI-${{ steps.version.outputs.number }}-win-x64-framework-dependent-Setup.exe' -InstallDir "$env:RUNNER_TEMP/SingBoxGUI-install"
+
+      - name: Verify full and delta upgrades for both package IDs
         shell: pwsh
         run: |
           $version = [semver]'${{ steps.version.outputs.number }}'
           $next = "$($version.Major).$($version.Minor).$($version.Patch + 1)"
-          $base = (Get-ChildItem artifacts/v4 -Filter '*-full.*.nupkg.zip').FullName
-          python scripts/package_gui.py --version $next --previous $base --output-dir build/test-upgrade
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./tests/Test-VelopackUpgrade.ps1 -PreviousPortable "artifacts/v4/SingBoxGUI-$version-win-x64.zip" -PreviousFull $base -Updates build/test-upgrade
+          foreach ($id in 'SingBoxGUI', 'SingBoxGUI.Fdd') {
+            $base = (Get-ChildItem artifacts/v4 -Filter "$id-*-full.*.nupkg.zip").FullName
+            $options = @()
+            $source = @{ PreviousPortable = "artifacts/v4/SingBoxGUI-$version-win-x64.zip" }
+            if ($id -eq 'SingBoxGUI.Fdd') {
+              $options += '--framework-dependent'
+              $source = @{ PreviousInstallation = "$env:RUNNER_TEMP/SingBoxGUI-install" }
+            }
+            python scripts/package_gui.py @options --version $next --previous $base --output-dir "build/test-upgrade/$id"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            ./tests/Test-VelopackUpgrade.ps1 @source -PreviousFull $base -Updates "build/test-upgrade/$id"
+          }
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v7
         with:
           name: SingBoxGUI-win-x64-packages
-          path: artifacts/v4/*.zip
+          path: |
+            artifacts/v4/*.zip
+            artifacts/v4/*-Setup.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -188,5 +217,5 @@ jobs:
         run: |
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "v$VERSION" artifacts/*.zip --repo "$GITHUB_REPOSITORY" \
+          gh release create "v$VERSION" artifacts/*.zip artifacts/*-Setup.exe --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --generate-notes "${flags[@]}"

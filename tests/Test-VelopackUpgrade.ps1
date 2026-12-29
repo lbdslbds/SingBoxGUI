@@ -1,5 +1,6 @@
 param(
-    [Parameter(Mandatory)][string]$PreviousPortable,
+    [Parameter(Mandatory, ParameterSetName='Portable')][string]$PreviousPortable,
+    [Parameter(Mandatory, ParameterSetName='Installed')][string]$PreviousInstallation,
     [Parameter(Mandatory)][string]$PreviousFull,
     [Parameter(Mandatory)][string]$Updates
 )
@@ -7,11 +8,15 @@ $ErrorActionPreference = 'Stop'
 $updatesDir = (Resolve-Path -LiteralPath $Updates).Path
 $target = @(Get-ChildItem -LiteralPath $updatesDir -Filter '*-full.*.nupkg.zip')
 if ($target.Count -ne 1) { throw 'Use an isolated directory with exactly one target version' }
-$expected = $target[0].Name -replace '^SingBoxGUI-(.+)-full\..+$', '$1'
+$expected = $target[0].Name -replace '^SingBoxGUI(?:\.Fdd)?-(.+)-full\..+$', '$1'
 $testHost = Join-Path $PSScriptRoot 'GuiTests/bin/Debug/net11.0-windows'
 foreach ($mode in 'full','delta') {
     $dir = Join-Path ([IO.Path]::GetTempPath()) "singbox upgrade $mode $([guid]::NewGuid())"
-    [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $PreviousPortable).Path, $dir)
+    if ($PreviousInstallation) {
+        Copy-Item -LiteralPath $PreviousInstallation -Destination $dir -Recurse -Force
+    } else {
+        [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $PreviousPortable).Path, $dir)
+    }
     Write-Host "Testing $mode in $dir"
     $current = Join-Path $dir 'current'
     Copy-Item "$testHost/*" -Destination $current -Recurse
@@ -37,6 +42,9 @@ foreach ($mode in 'full','delta') {
         if (!$ready) { throw "Update did not restart a responsive GUI in $dir" }
         $manifest = [xml](Get-Content -Raw (Join-Path $current 'sq.version'))
         if ($manifest.package.metadata.version -ne $expected) { throw 'Installed version mismatch' }
+        if ((Test-Path -LiteralPath (Join-Path $current 'main.dll')) -ne [bool]$PreviousInstallation) {
+            throw 'Upgrade changed the deployment type'
+        }
         if ((Get-Content -Raw (Join-Path $dir 'config.json')) -ne '{}' -or
             (Get-Content -Raw (Join-Path $dir 'sing-box.exe')) -ne 'test sentinel' -or
             !(Test-Path (Join-Path $dir 'gui_config.json'))) { throw 'User data changed during update' }

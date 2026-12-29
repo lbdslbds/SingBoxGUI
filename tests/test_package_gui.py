@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from scripts.package_gui import KERNEL, export, seed_previous, stage
+from scripts.package_gui import FDD_ID, KERNEL, export, seed_previous, stage
 
 
 class PackageGuiTests(unittest.TestCase):
@@ -55,3 +55,39 @@ class PackageGuiTests(unittest.TestCase):
         (self.assets / "send_ctrl_c.exe").unlink()
         with self.assertRaises(FileNotFoundError):
             stage(self.publish, self.assets, self.stage)
+
+    def test_framework_dependent_staging_and_updates(self):
+        (self.publish / "main.dll").write_bytes(b"managed")
+        (self.publish / "main.runtimeconfig.json").write_text(
+            '{"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"11.0.0"}}}')
+        for name in ("main.deps.json", "gui_config.json", "custom_configs/main.deps.json",
+                     "nested/main.runtimeconfig.json", "secret.json"):
+            file = self.publish / name
+            file.parent.mkdir(exist_ok=True)
+            file.write_text("{}")
+        stage(self.publish, self.assets, self.stage, framework_dependent=True)
+        self.assertEqual({f.relative_to(self.stage).as_posix() for f in self.stage.rglob("*.json")},
+                         {"main.runtimeconfig.json", "main.deps.json"})
+        self.assertTrue((self.stage / "main.dll").is_file())
+        (self.release / "SingBoxGUI.Fdd-win-Setup.exe").write_bytes(b"installer")
+        full = self.release / "SingBoxGUI.Fdd-4.0.1-full.nupkg"
+        with ZipFile(full, "w") as z:
+            z.writestr("lib/app/main.dll", b"managed")
+        setup, update = export(self.release, self.assets, self.root / "out", "4.0.1", FDD_ID)
+        self.assertEqual(setup.name, "SingBoxGUI-4.0.1-win-x64-framework-dependent-Setup.exe")
+        self.assertEqual(setup.read_bytes(), b"installer")
+        with self.assertRaises(ValueError):
+            seed_previous(update, self.stage)
+        seed_previous(update, self.stage, FDD_ID)
+        self.assertEqual((self.stage / full.name).read_bytes(), full.read_bytes())
+
+    def test_framework_dependent_rejects_wrong_runtime_or_self_contained_build(self):
+        (self.publish / "main.dll").write_bytes(b"managed")
+        (self.publish / "main.deps.json").write_text("{}")
+        (self.publish / "main.runtimeconfig.json").write_text(
+            '{"runtimeOptions":{"framework":{"name":"Microsoft.WindowsDesktop.App","version":"11.0.0"}}}')
+        with self.assertRaisesRegex(ValueError, "prerequisite"):
+            stage(self.publish, self.assets, self.stage, framework_dependent=True)
+        (self.publish / "CoreCLR.dll").write_bytes(b"runtime")
+        with self.assertRaisesRegex(ValueError, "payload"):
+            stage(self.publish, self.assets, self.stage, framework_dependent=True)

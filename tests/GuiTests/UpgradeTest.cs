@@ -15,7 +15,9 @@ internal static class UpgradeTest
             name = Path.GetFileName(file), size = new FileInfo(file).Length, state = "uploaded"
         }).ToArray();
         var full = files.Single(f => f.name.Contains("-full.")).name;
-        var tag = "v" + full["SingBoxGUI-".Length..full.IndexOf("-full.", StringComparison.Ordinal)];
+        var id = Velopack.Locators.VelopackLocator.Current.AppId ?? throw new Exception("Missing package ID");
+        if (!full.StartsWith(id + "-", StringComparison.Ordinal)) throw new Exception("Wrong update package");
+        var tag = "v" + full[(id.Length + 1)..full.IndexOf("-full.", StringComparison.Ordinal)];
         var repo = UpdateService.GuiRepository;
         List<string> requests = [];
         using var client = new HttpClient(new Handler(request =>

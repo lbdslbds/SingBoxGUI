@@ -132,15 +132,16 @@ try
     byte[] data = "mock package"u8.ToArray();
     var hash = Convert.ToHexString(SHA256.HashData(data));
     const string repo = "test-owner/desktop";
-    object FileInfoFor(string version, string kind, string state = "uploaded") => new
+    object FileInfoFor(string version, string kind, string state = "uploaded", string id = "SingBoxGUI") => new
     {
-        name = $"SingBoxGUI-{version}-{kind}.{hash}" + (kind == "full" ? "." + hash : "") + ".nupkg.zip",
+        name = $"{id}-{version}-{kind}.{hash}" + (kind == "full" ? "." + hash : "") + ".nupkg.zip",
         size = data.Length, state, digest = "sha256:" + hash.ToLowerInvariant()
     };
     object Release(string version, object[] assets, bool draft = false, bool prerelease = false) =>
         new { tag_name = "v" + version, draft, prerelease, assets };
     object[] listing = [
-        Release("4.1.0", [FileInfoFor("4.1.0", "full"), FileInfoFor("4.1.0", "delta")]),
+        Release("4.1.0", [FileInfoFor("4.1.0", "full"), FileInfoFor("4.1.0", "delta"),
+            FileInfoFor("4.1.0", "full", id: "SingBoxGUI.Fdd"), FileInfoFor("4.1.0", "delta", id: "SingBoxGUI.Fdd")]),
         Release("4.2.0-beta.1", [FileInfoFor("4.2.0-beta.1", "full")], prerelease: true),
         Release("4.3.0", [FileInfoFor("4.3.0", "full")], draft: true),
         Release("4.4.0", [FileInfoFor("4.4.1", "full"), FileInfoFor("4.4.0", "full", "starter")]),
@@ -157,8 +158,13 @@ try
         return new(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
     }));
     var source = new GitHubReleaseSource(github, repo, false);
+    var installed = await source.GetReleaseFeed(null!, "SingBoxGUI.Fdd", "win");
+    Check(installed.Assets.Length == 2 && installed.Assets.All(a => a.PackageId == "SingBoxGUI.Fdd" &&
+        a.FileName.StartsWith("SingBoxGUI.Fdd-4.1.0-")), "framework-dependent updates only");
+    Check((await source.GetReleaseFeed(null!, "other", "win")).Assets.Length == 0, "unknown app ID");
     var feed = await source.GetReleaseFeed(null!, null, "win");
-    Check(feed.Assets.Length == 2 && feed.Assets[1].Type == VelopackAssetType.Delta, "stable channel");
+    Check(feed.Assets.Length == 2 && feed.Assets.All(a => a.PackageId == "SingBoxGUI") &&
+        feed.Assets[1].Type == VelopackAssetType.Delta, "stable AOT channel");
     Check((await new GitHubReleaseSource(github, repo, true).GetReleaseFeed(null!, null, "win")).Assets.Length == 4, "preview channel");
     var download = Path.Combine(root, "test.nupkg");
     await source.DownloadReleaseEntry(null!, feed.Assets[0], download, _ => { }, default);

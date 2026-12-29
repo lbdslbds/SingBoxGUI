@@ -19,13 +19,14 @@ internal sealed partial class GitHubReleaseSource(HttpClient client, string repo
     CancellationToken lifetime = default) : IUpdateSource
 {
     internal const string PackageId = "SingBoxGUI";
+    internal const string FrameworkPackageId = "SingBoxGUI.Fdd";
     private readonly Dictionary<string, string> files = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, string> PayloadHashes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}\z")]
     private static partial Regex RepositoryPattern();
 
-    [GeneratedRegex(@"\ASingBoxGUI-(?<v>[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)-(?<type>full|delta)\.(?<hash>[0-9a-fA-F]{64})(?:\.(?<payload>[0-9a-fA-F]{64}))?\.nupkg\.zip\z")]
+    [GeneratedRegex(@"\A(?<id>SingBoxGUI(?:\.Fdd)?)-(?<v>[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)-(?<type>full|delta)\.(?<hash>[0-9a-fA-F]{64})(?:\.(?<payload>[0-9a-fA-F]{64}))?\.nupkg\.zip\z")]
     private static partial Regex PackagePattern();
 
     public async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel,
@@ -33,6 +34,8 @@ internal sealed partial class GitHubReleaseSource(HttpClient client, string repo
     {
         if (!RepositoryPattern().IsMatch(repository))
             throw new InvalidDataException("更新仓库名称应为 owner/repo。");
+        // Velopack supplies the installed package ID from sq.version. Never cross the two delta chains.
+        appId ??= PackageId;
         files.Clear();
         PayloadHashes.Clear();
         using var response = await client.GetAsync($"https://api.github.com/repos/{repository}/releases?per_page=100",
@@ -55,7 +58,7 @@ internal sealed partial class GitHubReleaseSource(HttpClient client, string repo
                 if (file.GetProperty("state").GetString() != "uploaded") continue;
                 var filename = file.GetProperty("name").GetString() ?? "";
                 var match = PackagePattern().Match(filename);
-                if (!match.Success || tag != "v" + match.Groups["v"].Value ||
+                if (!match.Success || match.Groups["id"].Value != appId || tag != "v" + match.Groups["v"].Value ||
                     !SemanticVersion.TryParse(match.Groups["v"].Value, out var version) ||
                     version.Major < 4 || (!prereleases && version.IsPrerelease)) continue;
 
@@ -68,13 +71,13 @@ internal sealed partial class GitHubReleaseSource(HttpClient client, string repo
                     throw new InvalidDataException("GitHub 更新文件大小或摘要无效。");
 
                 // Build the URL ourselves instead of following arbitrary URLs from the listing.
-                var name = $"{PackageId}-{version}-{kind}.nupkg";
+                var name = $"{appId}-{version}-{kind}.nupkg";
                 var url = $"https://github.com/{repository}/releases/download/{tag}/{filename}";
                 if (!files.TryAdd(name, url)) throw new InvalidDataException($"同一版本存在重复更新包：{name}");
                 if (kind == "full") PayloadHashes[name] = match.Groups["payload"].Value;
                 assets.Add(new VelopackAsset
                 {
-                    PackageId = PackageId, Version = version, FileName = name, Size = size,
+                    PackageId = appId, Version = version, FileName = name, Size = size,
                     Type = kind == "full" ? VelopackAssetType.Full : VelopackAssetType.Delta,
                     SHA256 = sha.ToUpperInvariant()
                 });
